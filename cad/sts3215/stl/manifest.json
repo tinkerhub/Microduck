@@ -1,9 +1,15 @@
 {
  "trunk": "trunk",
+ "rear_mount": "trunk",
+ "body_shell": "trunk",
  "neck": "neck",
  "neck_top": "neck_top",
  "head_yaw_link": "head_yaw_link",
  "head": "head",
+ "mouth_mount": "head",
+ "mouth_crank": "head",
+ "mouth_rod": "head",
+ "jaw_lug": "head",
  "left_hip_yaw_bracket": "left_hip_yaw_link",
  "left_hip_yaw_cap": "left_hip_yaw_link",
  "left_hip_cross": "left_hip_cross",
@@ -15,5 +21,12 @@
  "right_hip_cross": "right_hip_cross",
  "right_thigh": "right_thigh",
  "right_shin": "right_shin",
- "right_foot": "right_foot"
+ "right_foot": "right_foot",
+ "head_top_shell": "head",
+ "head_bottom_shell": "head",
+ "head_face": "head",
+ "head_eye": "head",
+ "head_lip": "head",
+ "jaw": "head",
+ "jaw_pad": "head"
 }

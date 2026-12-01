@@ -36,6 +36,18 @@ def _prim(tb, q):
         obb = adsk.core.OrientedBoundingBox3D.create(_p(q["c"]), col(0), col(1), 2 * h[0] * CM, 2 * h[1] * CM,
                                                      2 * h[2] * CM)
         return tb.createBox(obb)
+    if q["t"] == "sph":
+        return tb.createSphere(_p(q["c"]), q["r"] * CM)
+    if q["t"] == "ell":
+        body = tb.createSphere(adsk.core.Point3D.create(0, 0, 0), 1.0)
+        R, r, c = q["R"], q["r"], q["c"]
+        m = adsk.core.Matrix3D.create()
+        m.setWithArray([R[0][0] * r[0] * CM, R[0][1] * r[1] * CM, R[0][2] * r[2] * CM, c[0] * CM,
+                        R[1][0] * r[0] * CM, R[1][1] * r[1] * CM, R[1][2] * r[2] * CM, c[1] * CM,
+                        R[2][0] * r[0] * CM, R[2][1] * r[1] * CM, R[2][2] * r[2] * CM, c[2] * CM,
+                        0, 0, 0, 1])
+        tb.transform(body, m)
+        return body
     c, a, h = q["c"], q["a"], q["h"]
     p0 = [c[i] - a[i] * h for i in range(3)]
     p1 = [c[i] + a[i] * h for i in range(3)]
@@ -61,6 +73,10 @@ def _csg(tb, part):
             else:
                 tb.booleanOperation(keep, b, adsk.fusion.BooleanTypes.UnionBooleanType)
         tb.booleanOperation(body, keep, adsk.fusion.BooleanTypes.IntersectionBooleanType)
+    for sub in part.get("add", []):
+        tb.booleanOperation(body, _csg(tb, sub), adsk.fusion.BooleanTypes.UnionBooleanType)
+    for q in part.get("post", []):
+        tb.booleanOperation(body, _prim(tb, q), adsk.fusion.BooleanTypes.DifferenceBooleanType)
     return body
 
 

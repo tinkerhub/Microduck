@@ -11,16 +11,16 @@
     0.0
    ],
    "payload": {
-    "mass_g": 205,
+    "mass_g": 157,
     "com_mm": [
-     -29,
+     -70,
      0,
-     160
+     181
     ],
     "size_mm": [
+     85,
      60,
-     70,
-     60
+     50
     ]
    }
   },
@@ -148,7 +148,7 @@
    ],
    "range_deg": [
     -90,
-    60
+    40
    ]
   },
   "neck_top": {
@@ -167,7 +167,7 @@
    ],
    "range_deg": [
     -45,
-    90
+    45
    ]
   },
   "head_yaw_link": {
@@ -208,14 +208,14 @@
     25
    ],
    "payload": {
-    "mass_g": 285,
+    "mass_g": 85,
     "com_mm": [
-     53,
-     2,
-     312
+     45,
+     0,
+     318
     ],
     "size_mm": [
-     140,
+     150,
      110,
      70
     ]
@@ -592,6 +592,10 @@
     ]
    ]
   },
+  "mouth": {
+   "link": "head",
+   "transform_mm": [[0.0, -1.0, 0.0, 80.0], [0.0, 0.0, 1.0, 0.0], [-1.0, 0.0, 0.0, 324.3], [0.0, 0.0, 0.0, 1.0]]
+  },
   "right_hip_yaw": {
    "link": "trunk",
    "transform_mm": [
@@ -738,7 +742,7 @@
    ]
   }
  },
- "payload_note": "Mass not yet designed (estimates): trunk = 2S battery 110 g + electronics 30 g + shells 65 g; head = shells, beak, camera, SBC 230 g + mouth servo 55 g; feet = sole pad. Box size only sets inertia.",
+ "payload_note": "Mass not printed or a servo (estimates): trunk = 2 x 18650 with holder 104 g, Pi Zero 2 W 10 g, servo bus adapter 10 g, 5 V converter 15 g, IMU 3 g, wiring 15 g (on the rear mount); head = wiring 10 g + 75 g because its thin shells print solid, not at the 60 % fill the printed parts are weighed at; feet = sole pad. Box size only sets inertia.",
  "servo": {
   "mass_g": 55,
   "variants": {
