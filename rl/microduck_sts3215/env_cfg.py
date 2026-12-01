@@ -7,7 +7,8 @@ rewards and curriculum; the robot model uses the same body and joint names) and 
 - slower commands, foot heights and step timing scaled to the bigger robot;
 - head pose commands kept to what this head can reach without meeting the trunk's cover;
 - tracking judged on the distance covered over a stride (the trunk sways as fast as this robot walks), with
-  tolerances scaled down with the command ranges, and a reward for progress along the command that standing still forfeits;
+  tolerances scaled down with the command ranges, and a reward for progress along the command that standing still
+  forfeits (as does overshooting it);
 - rewards for what the first run got wrong: torque, joint acceleration and landing-force penalties against
   shaking and overheating servos, a penalty on targets flicking back and forth every step (all ramped in once
   the gaits are learned), trunk height and a pose reward while walking against crouching, both feet down
@@ -118,8 +119,8 @@ class Sts3215VelocityFlatEnvCfg(MicroDuckVelocityFlatEnvCfg):
         tracked = {"command_name": "base_velocity", "window_s": TRACKING_WINDOW}
         self.rewards.track_lin_vel = RewTerm(func=sts_mdp.track_distance_exp, weight=4.0, params={**tracked, "std": 0.10})
         self.rewards.track_ang_vel = RewTerm(func=sts_mdp.track_turn_exp, weight=4.0, params={**tracked, "std": 0.25})
-        # and progress along the command pays up to 3 per second and axis, which standing still or stepping on the
-        # spot under a command to move gives up
+        # and progress along the command pays up to 3 per second and axis at the commanded pace, which standing still
+        # or stepping on the spot under a command to move gives up, and so does going faster than told
         self.rewards.progress = RewTerm(
             func=sts_mdp.command_progress, weight=3.0, params={**tracked, "min_speed": 0.03, "min_turn": 0.1}
         )

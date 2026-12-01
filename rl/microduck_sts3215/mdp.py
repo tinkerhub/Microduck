@@ -198,12 +198,19 @@ class track_turn_exp(_DistanceTerm):
         return zero_non_finite(torch.exp(-torch.square(command[:, 2] - velocity[:, 2]) / std**2))
 
 
+def _peak(share: torch.Tensor) -> torch.Tensor:
+    """1 at the commanded pace (share 1), falling off linearly to 0 at standing still and at twice the pace."""
+    return (1.0 - (share - 1.0).abs()).clamp(min=0.0)
+
+
 class command_progress(_DistanceTerm):
     """Reward getting somewhere when told to move: the share of the commanded pace that is reached.
 
     For a command to walk, the pace is the average velocity along the commanded direction; for a command to turn,
-    the average yaw rate in the commanded sense. Each earns 1 at the commanded pace or faster and 0 when standing
-    still, going sideways or going the wrong way, so the two add up to at most 2. Unlike the tracking rewards,
+    the average yaw rate in the commanded sense. Each earns 1 at the commanded pace, falling off linearly both
+    ways: 0 when standing still, going sideways or the wrong way, or going twice as fast as told. The two add up to
+    at most 2. (Capped at 1 for any faster pace, as first written, this paid for overshooting: the pace swings over
+    a stride, and every swing below the command cost reward while every swing above it was free.) Unlike the tracking rewards,
     which are flat far from the command, this grows with every bit of progress, and stepping on the spot earns
     nothing. Commands below ``min_speed`` [m/s] and ``min_turn`` [rad/s] ask for no progress.
 
@@ -218,7 +225,5 @@ class command_progress(_DistanceTerm):
         speed = torch.norm(command[:, :2], dim=1)
         walked = torch.sum(velocity[:, :2] * command[:, :2], dim=1) / speed.clamp(min=min_speed) ** 2
         turned = velocity[:, 2] * command[:, 2] / command[:, 2].abs().clamp(min=min_turn) ** 2
-        reached = walked.clamp(0.0, 1.0) * (speed > min_speed) + turned.clamp(0.0, 1.0) * (
-            command[:, 2].abs() > min_turn
-        )
+        reached = _peak(walked) * (speed > min_speed) + _peak(turned) * (command[:, 2].abs() > min_turn)
         return zero_non_finite(reached)
