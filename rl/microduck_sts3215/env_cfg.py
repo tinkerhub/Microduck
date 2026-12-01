@@ -5,6 +5,7 @@ rewards and curriculum; the robot model uses the same body and joint names) and 
 
 - the model and servos (identified STS3215, 10-40 ms command delay, firmware target rate limit, gearbox play);
 - slower commands, foot heights and step timing scaled to the bigger robot;
+- head pose commands kept to what this head can reach without meeting the trunk's cover;
 - tracking judged on the distance covered over a stride (the trunk sways as fast as this robot walks), with
   tolerances scaled down with the command ranges, and a reward for progress along the command that standing still forfeits;
 - rewards for what the first run got wrong: torque, joint acceleration and landing-force penalties against
@@ -45,6 +46,15 @@ TRUNK_HEIGHT = STAND_HEIGHT - 0.008
 
 TRACKING_WINDOW = 0.6
 """Time over which the distance covered is compared with the command [s]: about one stride."""
+
+HEAD_POSE_RANGE = ((-1.1, 0.09), (-0.61, 0.35), (-1.4, 1.4), (-0.31, 0.31))
+"""Commanded head offsets from the stand pose [rad]: neck pitch, head pitch, head yaw, head roll.
+
+The original's are symmetric (1.1, 1.1, 1.4, 0.31), which here asks for poses past the joint limits and, with the
+neck back and the head pitched down, puts the head into the trunk's cover. This box is the neck from 43 deg forward
+to 25 deg back and the head pitch from -15 to 40 deg: no pose in it touches (checked on the training model, which has
+the head as a collider), and none leans the neck back as far as it can go, where the head's weight is behind the heels.
+"""
 
 LANDING_FORCE = 25.0
 """Foot force above which landing is penalized [N]: about 1.7 times the robot's weight."""
@@ -92,6 +102,13 @@ class Sts3215VelocityFlatEnvCfg(MicroDuckVelocityFlatEnvCfg):
         ranges.lin_vel_x = (-0.15, 0.25)
         ranges.lin_vel_y = (-0.1, 0.1)
         ranges.ang_vel_z = (-0.6, 0.6)
+
+        # head pose commands widen in the original's four steps, to this robot's range
+        self.curriculum.head_pose_range = _schedule(
+            "commands.head_pose.ranges",
+            *((it, tuple((k * lo, k * hi) for lo, hi in HEAD_POSE_RANGE))
+              for it, k in ((500, 0.155), (1000, 0.355), (1500, 0.655), (2000, 1.0))),
+        )
 
         # Tracking is judged on the distance covered over about a stride, not on the velocity at each instant: while
         # stepping, the trunk's velocity swings by +-0.15 m/s and +-0.35 rad/s around its average, as much as the

@@ -35,6 +35,7 @@ BOT_SCREWS = [(-20.3, 10.3), (-20.3, -10.3)]
 CLR = 0.3          # servo-to-part clearance
 WALL = 3.0         # cradle wall
 ARM_T = 3.5        # clevis arm thickness
+HEEL = 15.0        # sole plate added behind the baseline foot's heel
 ARM_R = 11.0       # clevis disc radius (keep < 12 to clear the cable plugs)
 M2_CLEAR = 2.2     # M2 clearance hole (cradle screws into the case)
 HORN_HOLE = 3.2    # M3 clearance: the horn's holes are 2.5 mm in the servo model, the M3 tap-drill size
@@ -271,9 +272,10 @@ def left_leg():
     parts.append(part("left_shin", "left_shin", K.clevis(), A.cradle(), (s, []),
                       cuts=K.keepout() + A.keepout() + A.rotor_keepout(), clip=clip))
 
-    # foot: clevis on the ankle servo + sole plate (footprint and sole height of the baseline foot, scaled)
+    # foot: clevis on the ankle servo + sole plate (footprint and sole height of the baseline foot, scaled, with the
+    # heel HEEL longer: the batteries sit behind the hips, so the weight is further back than on the original)
     a_idl_y = A.p(*SHAFT, IDLER_FACE)[1]
-    plate = (np.array([-67.3, 38.0, 17.5]), np.array([2.9, 91.5, 23.5]))
+    plate = (np.array([-67.3 - HEEL, 38.0, 17.5]), np.array([2.9, 91.5, 23.5]))
     s = [box((as_[0] - hx, a_horn_y, plate[1][2]), (as_[0] + hx, a_horn_y + ARM_T, as_[2])),
          box((as_[0] - hx, a_idl_y - ARM_T, plate[1][2]), (as_[0] + hx, a_idl_y, as_[2])),
          box(*plate)]
@@ -358,45 +360,15 @@ def rear_mount(back_x, deck_top):
 # ---- head (rolls on the head yaw link) ---------------------------------------------------------------------------------
 # The head's outside is the original design scaled 1.3x: head_original.py cuts the original shells to fit and writes
 # them as meshes. What is designed here is what goes inside: the mount for the head roll servo on the shell's rear
-# floor, the mount for the mouth servo on the front deck, and the jaw drive. The original turns the jaw with a servo
-# beside the head yaw servo; an STS3215 there hits the yaw servo when the head rolls, so the mouth servo stands in
-# the front of the head (where the original has its computer and camera) and works the jaw through a crank and a rod.
+# floor. The jaw is not driven (it stays shut): an STS3215 where the original has its jaw servo hits the head yaw
+# servo when the head rolls.
 HEAD_FLOOR = 287.0              # top of the original shell's rear floor (world z)
-HEAD_DECK = 300.9               # top of the original shell's front deck, over the mouth
-JAW_PIVOT = (33.93, 310.19)     # jaw axis (x, z): the original's, scaled
-JAW_PLATE = 286.0               # top of the jaw's front plate
-JAW_OPEN = 25.0                 # jaw travel [deg]
-CRANK = (18.0, 40.0)            # crank radius, and its angle above forward with the mouth closed [deg]
-LUG_PIN = (90.0, 292.0)         # rod pin on the jaw with the mouth closed (x, z)
 ROLL_MOUNT_SCREWS = [(-22.0, -30.0), (-22.0, 8.0), (4.0, -30.0)]     # up through the shell floor, (x, y)
-MOUTH_MOUNT_SCREWS = [(68.5, -25.0), (99.0, 9.0), (99.0, -9.0)]      # down into the deck, (x, y)
 MESH_PARTS = {"head_top_shell": "head", "head_bottom_shell": "head", "head_face": "head", "head_eye": "head",
               "head_lip": "head", "jaw": "head", "jaw_pad": "head"}   # written by head_original.py
 
 
-def jaw_drive(theta=0.0):
-    """Crank pin and jaw pin (x, z) with the jaw opened by theta deg, and the rod length."""
-    M = Servo("mouth")
-    s = M.p(*SHAFT, 0)[[0, 2]]
-    r, a0 = CRANK
-    j = np.array(JAW_PIVOT)
-    c0 = s + r * np.array([np.cos(np.radians(a0)), np.sin(np.radians(a0))])
-    l0 = np.array(LUG_PIN)
-    rod = np.linalg.norm(c0 - l0)
-    t = np.radians(-theta)
-    lug = j + np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]) @ (l0 - j)
-    # crank angle: the solution of |c - lug| = rod that continues from the closed pose
-    best = None
-    for a in np.radians(np.arange(a0, a0 - 181, -0.25)):
-        c = s + r * np.array([np.cos(a), np.sin(a)])
-        if abs(np.linalg.norm(c - lug) - rod) < 0.05:
-            best = (c, np.degrees(a))
-            break
-    return best, lug, rod
-
-
 def head_parts(HR):
-    M = Servo("mouth")
     # head roll servo mount: the cradle on a base plate standing on the shell's rear floor
     rc_s, rc_c = HR.cradle(top=False)
     x0, x1 = HR.p(0, 0, BOT_PAD[2] - CLR - WALL)[0], HR.p(0, 0, COVER_Z)[0]
@@ -407,41 +379,7 @@ def head_parts(HR):
     # the shell curves in at its upper rear right: the cradle's corner there would stand 7 mm out of the head
     trim = [box((x0 - 10.0, y0 - 6.0, wall_z + 23.0), (x0 + 15.0, y0 + 7.5, wall_z + 40.0))]
     roll_mount = part("head", "head", (rc_s, rc_c), cuts=HR.keepout() + HR.rotor_keepout(idler=False) + trim)
-
-    # mouth servo mount: the servo stands shaft-down on two legs, in a cradle around its upper end
-    mc_s, mc_c = M.cradle()
-    leg_top = M.p(CRADLE_FRONT - 6.0, 0, 0)[2]
-    xa, xb = M.p(0, CASE_Y + CLR, 0)[0], M.p(0, CASE_Y + CLR + WALL, 0)[0]       # rear leg (smaller x)
-    xc, xd = M.p(0, -CASE_Y - CLR, 0)[0], M.p(0, -CASE_Y - CLR - WALL, 0)[0]     # front leg
-    mc_s += [box((xb, -COVER_Z, HEAD_DECK), (xa, COVER_Z, leg_top)), box((xc, -COVER_Z, HEAD_DECK), (xd, COVER_Z, leg_top)),
-             box((xb, -30.0, HEAD_DECK), (xb + 8.0, -COVER_Z + 1, HEAD_DECK + 3.5)),      # rear foot, to the right
-             box((xc, -COVER_Z, HEAD_DECK), (xd + 7.5, COVER_Z, HEAD_DECK + 3.5))]        # front foot, forward
-    mc_c += [cyl((x, y, 0), (0, 0, 1), M2_CLEAR / 2, HEAD_DECK - 1, HEAD_DECK + 5) for x, y in MOUTH_MOUNT_SCREWS]
-    mouth_mount = part("mouth_mount", "head", (mc_s, mc_c), cuts=M.keepout() + M.rotor_keepout())
-
-    # jaw drive, drawn with the mouth closed: crank on the horn, rod down through the deck, lug on the jaw plate
-    (c0, _), l0, rod = jaw_drive(0.0)
-    s = M.p(*SHAFT, 0)
-    yh = M.p(*SHAFT, HORN_FACE)[1]
-    r, a0 = CRANK
-    a = np.radians(a0)
-    Ra = np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])   # first axis along the crank
-    arm = box((0.0, 0.0, -4.0), (r + 4.0, ARM_T, 4.0), R=Ra)
-    arm["c"] = (np.array([s[0], yh, s[2]]) + Ra @ np.array([(r + 4.0) / 2, ARM_T / 2, 0.0])).tolist()
-    crank = part("mouth_crank", "head",
-                 ([M.cyl(*SHAFT, ARM_R, HORN_FACE, HORN_FACE + ARM_T), arm],
-                  M.horn_cuts() + [cyl((c0[0], 0, c0[1]), (0, 1, 0), PILOT / 2, yh - 1, yh + ARM_T + 1)]))
-    d = l0 - c0
-    b = np.arctan2(d[1], d[0])
-    Rb = np.array([[np.cos(b), 0, -np.sin(b)], [0, 1, 0], [np.sin(b), 0, np.cos(b)]])
-    y_rod = yh + ARM_T + 0.5
-    bar = box((0.0, 0.0, -3.5), (rod + 7.0, 3.0, 3.5), R=Rb)
-    bar["c"] = (np.array([c0[0], y_rod, c0[1]]) + Rb @ np.array([rod / 2, 1.5, 0.0])).tolist()
-    rod_part = part("mouth_rod", "head", ([bar], [cyl((p[0], 0, p[1]), (0, 1, 0), M2_CLEAR / 2, y_rod - 1, y_rod + 4)
-                                                  for p in (c0, l0)]))
-    lug = part("jaw_lug", "head", ([box((l0[0] - 5.0, yh, JAW_PLATE), (l0[0] + 5.0, yh + ARM_T, l0[1] + 4.0))],
-                                   [cyl((l0[0], 0, l0[1]), (0, 1, 0), PILOT / 2, yh - 1, yh + ARM_T + 1)]))
-    return [roll_mount, mouth_mount, crank, rod_part, lug]
+    return [roll_mount]
 
 
 def body():

@@ -12,10 +12,6 @@
     <mesh name="neck_top" content_type="model/stl" file="neck_top.stl" scale="0.001 0.001 0.001"/>
     <mesh name="head_yaw_link" content_type="model/stl" file="head_yaw_link.stl" scale="0.001 0.001 0.001"/>
     <mesh name="head" content_type="model/stl" file="head.stl" scale="0.001 0.001 0.001"/>
-    <mesh name="mouth_mount" content_type="model/stl" file="mouth_mount.stl" scale="0.001 0.001 0.001"/>
-    <mesh name="mouth_crank" content_type="model/stl" file="mouth_crank.stl" scale="0.001 0.001 0.001"/>
-    <mesh name="mouth_rod" content_type="model/stl" file="mouth_rod.stl" scale="0.001 0.001 0.001"/>
-    <mesh name="jaw_lug" content_type="model/stl" file="jaw_lug.stl" scale="0.001 0.001 0.001"/>
     <mesh name="left_hip_yaw_bracket" content_type="model/stl" file="left_hip_yaw_bracket.stl" scale="0.001 0.001 0.001"/>
     <mesh name="left_hip_yaw_cap" content_type="model/stl" file="left_hip_yaw_cap.stl" scale="0.001 0.001 0.001"/>
     <mesh name="left_hip_cross" content_type="model/stl" file="left_hip_cross.stl" scale="0.001 0.001 0.001"/>
@@ -41,11 +37,11 @@
     <body name="trunk_base" pos="0 0 0.165">
       <inertial pos="-0.0453365 3.1589e-06 0.0145633" quat="-0.000234313 0.75947 -0.000124816 0.650542" mass="0.331023" diaginertia="0.000652961 0.0005923 0.000202542"/>
       <joint name="floating_base" type="free"/>
-      <geom name="trunk" pos="0 0 -0.165" quat="1 0 0 0" type="mesh" contype="8" conaffinity="4" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="trunk"/>
-      <geom name="rear_mount" pos="0 0 -0.165" quat="1 0 0 0" type="mesh" contype="8" conaffinity="4" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="rear_mount"/>
-      <geom name="body_shell" pos="0 0 -0.165" quat="1 0 0 0" type="mesh" contype="8" conaffinity="4" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="body_shell"/>
-      <geom name="servo_left_hip_yaw" pos="-0.0047 0.02275 0.00595" quat="0 1 0 0" type="mesh" contype="8" conaffinity="4" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
-      <geom name="servo_right_hip_yaw" pos="-0.0047 -0.02275 0.00595" quat="0 1 0 0" type="mesh" contype="8" conaffinity="4" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
+      <geom name="trunk" pos="0 0 -0.165" quat="1 0 0 0" type="mesh" contype="8" conaffinity="20" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="trunk"/>
+      <geom name="rear_mount" pos="0 0 -0.165" quat="1 0 0 0" type="mesh" contype="8" conaffinity="20" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="rear_mount"/>
+      <geom name="body_shell" pos="0 0 -0.165" quat="1 0 0 0" type="mesh" contype="8" conaffinity="20" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="body_shell"/>
+      <geom name="servo_left_hip_yaw" pos="-0.0047 0.02275 0.00595" quat="0 1 0 0" type="mesh" contype="8" conaffinity="20" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
+      <geom name="servo_right_hip_yaw" pos="-0.0047 -0.02275 0.00595" quat="0 1 0 0" type="mesh" contype="8" conaffinity="20" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
       <site name="imu"/>
       <body name="yaw2roll" pos="0.0078 0.02275 -0.0155">
         <inertial pos="9.22522e-05 -0.000217354 -0.0275277" quat="0.70947 -0.0102608 0.0186233 0.704415" mass="0.0708349" diaginertia="2.24591e-05 2.08281e-05 1.18778e-05"/>
@@ -73,12 +69,12 @@
               <geom name="left_shin" pos="0.04131 -0.05005 -0.10465" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="left_shin"/>
               <geom name="servo_left_ankle" pos="-4e-06 0.01495 -0.0421" quat="0.5 -0.5 0.5 0.5" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
               <body name="ankle_left" pos="0 0.0338 -0.0546">
-                <inertial pos="0.00807459 -0.0190148 -0.0287439" quat="-0.000497607 0.729501 -0.00529949 0.683959" mass="0.0303484" diaginertia="1.91886e-05 1.34155e-05 9.72636e-06"/>
+                <inertial pos="0.00365465 -0.0190239 -0.0288297" quat="-0.00215504 0.718751 -0.00317479 0.695257" mass="0.0339595" diaginertia="2.56704e-05 1.90713e-05 1.06232e-05"/>
                 <joint name="left_ankle" range="-0.698132 1.5708" armature="0.0215643" axis="0 1 0"/>
                 <joint name="passive_left_ankle_backlash" range="-0.00872665 0.00872665" damping="0.01" axis="0 1 0"/>
                 <geom name="left_foot" pos="0.04131 -0.08385 -0.05005" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="left_foot"/>
-                <geom name="left_foot_sole" size="0.0351 0.02675 0.0015" pos="0.00911 -0.0191 -0.03405" type="box" contype="2" friction="1 0.02 0.01" rgba="0.2 0.2 0.2 1" mass="0"/>
-                <site name="left_foot_sole" pos="0.00911 -0.0191 -0.03405"/>
+                <geom name="left_foot_sole" size="0.0426 0.02675 0.0015" pos="0.00161 -0.0191 -0.03405" type="box" contype="2" friction="1 0.02 0.01" rgba="0.2 0.2 0.2 1" mass="0"/>
+                <site name="left_foot_sole" pos="0.00161 -0.0191 -0.03405"/>
               </body>
             </body>
           </body>
@@ -103,23 +99,18 @@
             <geom name="head_yaw_link" pos="-0.0338 0 -0.287449" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_yaw_link"/>
             <geom name="servo_head_yaw" pos="0 -0.0125 0.018844" quat="0 0.707107 0.707107 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
             <body name="jaw_soft" pos="-0.02327 0 0.01885">
-              <inertial pos="0.0395639 -0.0025576 0.00790559" quat="-0.0502341 0.680433 0.0305158 0.730449" mass="0.364259" diaginertia="0.00106962 0.000920554 0.000438188"/>
+              <inertial pos="0.0329666 -0.0035058 0.00459398" quat="-0.0529315 0.694978 0.0361483 0.716169" mass="0.271928" diaginertia="0.000901231 0.000752346 0.000366218"/>
               <joint name="head_roll" range="-0.436332 0.436332" armature="0.0215643" axis="-1 0 0"/>
               <joint name="passive_head_roll_backlash" range="-0.00872665 0.00872665" damping="0.01" axis="-1 0 0"/>
               <geom name="head" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head"/>
-              <geom name="mouth_mount" pos="-0.01053 0 -0.306299" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="mouth_mount"/>
-              <geom name="mouth_crank" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="mouth_crank"/>
-              <geom name="mouth_rod" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="mouth_rod"/>
-              <geom name="jaw_lug" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="jaw_lug"/>
-              <geom name="head_top_shell" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_top_shell"/>
-              <geom name="head_bottom_shell" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_bottom_shell"/>
+              <geom name="head_top_shell" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="16" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_top_shell"/>
+              <geom name="head_bottom_shell" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="16" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_bottom_shell"/>
               <geom name="head_face" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_face"/>
               <geom name="head_eye" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_eye"/>
               <geom name="head_lip" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="head_lip"/>
-              <geom name="jaw" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="jaw"/>
+              <geom name="jaw" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="16" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="jaw"/>
               <geom name="jaw_pad" pos="-0.01053 0 -0.306299" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="jaw_pad"/>
               <geom name="servo_head_roll" pos="-0.01885 -0.0125 -6e-06" quat="0.5 0.5 0.5 0.5" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
-              <geom name="servo_mouth" pos="0.06947 0 0.018001" quat="0.5 -0.5 0.5 0.5" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
             </body>
           </body>
         </body>
@@ -150,12 +141,12 @@
               <geom name="right_shin" pos="0.04131 0.05005 -0.10465" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="right_shin"/>
               <geom name="servo_right_ankle" pos="-4e-06 -0.01495 -0.0421" quat="-0.5 -0.5 -0.5 0.5" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" mass="0" mesh="sts3215"/>
               <body name="ankle_right" pos="0 -0.0338 -0.0546">
-                <inertial pos="0.00807459 0.0190148 -0.0287439" quat="0.000497607 0.729501 0.00529949 0.683959" mass="0.0303484" diaginertia="1.91886e-05 1.34155e-05 9.72636e-06"/>
+                <inertial pos="0.00365465 0.0190239 -0.0288297" quat="0.00215504 0.718751 0.00317479 0.695257" mass="0.0339595" diaginertia="2.56704e-05 1.90713e-05 1.06232e-05"/>
                 <joint name="right_ankle" range="-1.5708 0.698132" armature="0.0215643" axis="0 -1 0"/>
                 <joint name="passive_right_ankle_backlash" range="-0.00872665 0.00872665" damping="0.01" axis="0 -1 0"/>
                 <geom name="right_foot" pos="0.04131 0.08385 -0.05005" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.85 0.55 0.2 1" mass="0" mesh="right_foot"/>
-                <geom name="right_foot_sole" size="0.0351 0.02675 0.0015" pos="0.00911 0.0191 -0.03405" type="box" contype="2" friction="1 0.02 0.01" rgba="0.2 0.2 0.2 1" mass="0"/>
-                <site name="right_foot_sole" pos="0.00911 0.0191 -0.03405"/>
+                <geom name="right_foot_sole" size="0.0426 0.02675 0.0015" pos="0.00161 0.0191 -0.03405" type="box" contype="2" friction="1 0.02 0.01" rgba="0.2 0.2 0.2 1" mass="0"/>
+                <site name="right_foot_sole" pos="0.00161 0.0191 -0.03405"/>
               </body>
             </body>
           </body>
@@ -166,6 +157,6 @@
 
   <keyframe>
     <key name="zero" qpos="0 0 0.1505 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"/>
-    <key name="stand" qpos="0 0 0.165776 1 0 0 0 0 0 -0.0873 0 -0.4579 0 -0.0049 0 0.453 0 0.3491 0 0.3491 0 0 0 0 0 0 0 0.0873 0 0.4579 0 0.0049 0 -0.453 0"/>
+    <key name="stand" qpos="0 0 0.164787 1 0 0 0 0 0 -0.0873 0 -0.3579 0 -0.0049 0 0.353 0 0.3491 0 0.3491 0 0 0 0 0 0 0 0.0873 0 0.3579 0 0.0049 0 -0.353 0"/>
   </keyframe>
 </mujoco>

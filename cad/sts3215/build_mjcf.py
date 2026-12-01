@@ -3,7 +3,8 @@
 Writes sim/sts3215/robot.xml + scene.xml (all parts collide with the floor, MuJoCo position actuators: for the
 viewer and smoke_test.py) and robot_walk.xml + scene_walk.xml (for training, where the trainer models the servos:
 no actuators, no joint damping or friction, the identified servo armature, a passive gearbox-play hinge behind each
-servo, the soles colliding with the floor, and the thighs colliding with the trunk and hip yaw servos). Each body's mass, centre of mass and inertia come from
+servo, the soles colliding with the floor, the thighs colliding with the trunk and hip yaw servos, and the head colliding
+with the trunk). Each body's mass, centre of mass and inertia come from
 its printed parts (mesh volume x PRINT_DENSITY), the servos it holds and the payload estimates in layout.json.
 
 Bodies use the original MicroDuck names (trunk_base, ankle_left, jaw_soft, ...) so training code written for that
@@ -35,13 +36,18 @@ ARMATURE = 0.02           # kg m^2, reflected rotor inertia (estimate)
 FRICTION = 0.05           # N m (estimate)
 KP = 18.0                 # N m / rad
 SOLE_T = 3.0              # mm, sole pad under the foot plate
-# walk model: thighs (and the servos they hold) against the trunk and hip yaw servos, which the policy can hit
-SELF_COLLIDE = {"left_thigh": "thigh", "right_thigh": "thigh", "trunk": "trunk"}
-SELF_COL = {"thigh": dict(contype=4, conaffinity=8), "trunk": dict(contype=8, conaffinity=4)}
-# default standing pose (rad), left leg / neck / head / right leg, same order as the joints below
-STAND = dict(left_hip_yaw=0.0, left_hip_roll=-0.0873, left_hip_pitch=-0.4579, left_knee=-0.0049, left_ankle=0.4530,
+# walk model: thighs (and the servos they hold) against the trunk and hip yaw servos, and the head's shells and jaw
+# against the trunk (its cover is where the head comes down when the neck leans back), which the policy can hit
+SELF_COLLIDE = {"left_thigh": "thigh", "right_thigh": "thigh", "trunk": "trunk", "head": "head"}
+SELF_COL = {"thigh": dict(contype=4, conaffinity=8), "trunk": dict(contype=8, conaffinity=4 | 16),
+            "head": dict(contype=16, conaffinity=0)}
+HEAD_COLLIDERS = ("head_top_shell", "head_bottom_shell", "jaw")   # the head's outline; the rest is inside it
+# default standing pose (rad), left leg / neck / head / right leg, same order as the joints below: the original's,
+# with the legs swung 0.10 rad back at the hips (and the ankles to match), which puts the centre of mass over the
+# middle of the soles (with the batteries behind the hips it was 7 mm behind the ankles)
+STAND = dict(left_hip_yaw=0.0, left_hip_roll=-0.0873, left_hip_pitch=-0.3579, left_knee=-0.0049, left_ankle=0.3530,
              neck_pitch=0.3491, head_pitch=0.3491, head_yaw=0.0, head_roll=0.0, right_hip_yaw=0.0,
-             right_hip_roll=0.0873, right_hip_pitch=0.4579, right_knee=0.0049, right_ankle=-0.4530)
+             right_hip_roll=0.0873, right_hip_pitch=0.3579, right_knee=0.0049, right_ankle=-0.3530)
 JOINTS = list(STAND)
 TRUNK_ORIGIN = np.array([0.0, 0.0, 165.0])   # mm: trunk body frame (and IMU) at the zero pose
 MJCF_NAME = dict(trunk="trunk_base", left_hip_yaw_link="yaw2roll", left_hip_cross="hip_l", left_thigh="upper_leg_left",
@@ -89,10 +95,12 @@ def build(sv, servo_name, walk):
     servo_mesh = trimesh.load(stl / "sts3215.stl")
     col = dict(contype=0, conaffinity=0) if walk else dict(contype=2, conaffinity=1)
 
-    def geom_col(link, servo):
+    def geom_col(link, servo, part=None):
         """Collision bits of a part or servo geom: in the walk model only the SELF_COLLIDE pairs collide."""
         group = SELF_COLLIDE.get(link)
         if not walk or group is None or (group == "trunk" and servo is not None and not servo.endswith("hip_yaw")):
+            return col
+        if group == "head" and part not in HEAD_COLLIDERS:
             return col
         return SELF_COL[group]
 
@@ -136,7 +144,7 @@ def build(sv, servo_name, walk):
             mesh = trimesh.load(stl / (part + ".stl"))
             items.append(mesh_mass(mesh, density=PRINT_DENSITY))
             b.add_geom(name=part, type=mujoco.mjtGeom.mjGEOM_MESH, meshname=part, pos=-a / 1000, group=1,
-                       rgba=[0.85, 0.55, 0.2, 1], mass=0, **geom_col(name, None))
+                       rgba=[0.85, 0.55, 0.2, 1], mass=0, **geom_col(name, None, part))
         for joint, s in LAYOUT["servos"].items():
             if s["link"] != name:
                 continue

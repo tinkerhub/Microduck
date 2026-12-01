@@ -4,21 +4,28 @@ The original parts (cad/baseline_hd1910/parts, meshes only) are scaled about the
 they land on this robot's head joints. Inside they were shaped for smaller servos, so this script cuts away what
 is in the way of:
 
-  - our mounts and servos in the head (parts.py: ``head``, ``mouth_mount``, the head roll and mouth servos);
+  - our mount and servo in the head (parts.py: ``head``, the head roll servo);
   - the head yaw servo, its bracket and the neck's top bracket, wherever they are as the head rolls and turns;
-  - the jaw drive (crank, rod, lug) over the jaw's travel;
 
-and drills the holes for the mounts' screws. The original motor frame is left out (our mounts replace it).
+and drills the holes for the mount's screws. The original motor frame is left out (our mounts replace it).
+
+The shells' skin is also thinned from the inside, from 2.2 mm (the original 1.7 mm, scaled) to SKIN: the head sits
+at the top of the robot, where weight costs the most balance. Ribs, rims, bosses and the screw seats keep their
+thickness.
 
 Run after fusion_build.py has exported the parts:
-    cd cad/sts3215 && uv run --with manifold3d --with scipy --with rtree --with networkx python head_original.py
+    cd cad/sts3215 && uv run --with manifold3d --with scipy --with scikit-image --with rtree --with networkx python head_original.py
 """
 
 import json
 import pathlib
 
+import manifold3d
 import numpy as np
 import trimesh
+from scipy import ndimage
+from scipy.spatial import cKDTree
+from skimage import measure
 
 import parts as P
 
@@ -34,9 +41,14 @@ NAMES = {"head_top_shell": "top_head_shell", "head_bottom_shell": "bottom_head_s
          "head_eye": "noenoeil", "head_lip": "soft_mouth_top", "jaw": "jaw", "jaw_pad": "jaw_soft"}
 ROLL = np.arange(-25.0, 25.01, 2.5)
 YAW = np.arange(-90.0, 90.01, 7.5)
-MOVING_GAP, DRIVE_GAP, SERVO_GAP = 2.5, 1.0, 0.4
+MOVING_GAP, SERVO_GAP = 2.5, 0.4
 MAX_FACES = 150000
 CRUMB = 300.0     # mm^3: loose pieces smaller than this are dropped
+THIN = ("head_top_shell", "head_bottom_shell", "jaw")   # skin 2.2 mm as scaled; the face is 1.7 mm already
+SKIN = 1.6        # mm: skin thickness after thinning
+SKIN_ORIG = 2.2   # mm
+PITCH = 0.5       # mm: grid the thinning is worked out on
+SEAT_R = 5.0      # mm: around each mount screw the floor keeps its thickness
 
 
 def grow(mesh, gap):
@@ -74,9 +86,8 @@ def cutters():
         return m
 
     cut = []
-    # our mounts (as built) and the servos they hold
-    cut += [trimesh.load(STL / "head.stl").convex_hull, trimesh.load(STL / "mouth_mount.stl").convex_hull]
-    cut += [grow(servo_at("head_roll"), SERVO_GAP), grow(servo_at("mouth"), SERVO_GAP)]
+    # our mount (as built) and the servo it holds
+    cut += [trimesh.load(STL / "head.stl").convex_hull, grow(servo_at("head_roll"), SERVO_GAP)]
     # what the head rolls and turns around
     links = LAYOUT["links"]
     roll_a, yaw_a = np.array(links["head"]["anchor"]), np.array(links["head_yaw_link"]["anchor"])
@@ -99,34 +110,94 @@ def cutters():
             c.apply_transform(Rr @ about(yaw_a, links["head_yaw_link"]["axis"], y))
             poses.append(c)
         cut.append(grow(trimesh.util.concatenate(poses), MOVING_GAP))
-    drive = jaw_drive_sweep()
-    return cut, drive
+    return cut
 
 
-def jaw_drive_sweep():
-    """Crank arm, rod and lug at steps over the jaw's travel (the crank's disc and the servo are cut elsewhere)."""
-    M = P.Servo("mouth")
-    s = M.p(*P.SHAFT, 0)
-    yh = M.p(*P.SHAFT, P.HORN_FACE)[1]
-    arms, bars, lugs = [], [], []
-    for th in np.arange(0.0, P.JAW_OPEN + 0.01, 2.5):
-        (c, _), l, _ = P.jaw_drive(th)
-        pts = lambda a, b, w, y0, y1: np.array([[p[0] + dx, y, p[1] + dz] for p in (a, b) for dx in (-w, w)
-                                                for dz in (-w, w) for y in (y0, y1)])
-        arms.append(pts(s[[0, 2]], c, 4.5, yh, yh + P.ARM_T))
-        bars.append(pts(c, l, 4.0, yh + P.ARM_T + 0.5, yh + P.ARM_T + 3.5))
-        lugs.append(pts(l + [0, -7.0], l + [0, 4.0], 5.0, yh, yh + P.ARM_T))
-    out = [grow(trimesh.convex.convex_hull(np.vstack(g)), DRIVE_GAP) for g in (arms, bars, lugs)]
-    disc = prim_mesh(M.cyl(*P.SHAFT, P.ARM_R + 1.0, P.HORN_FACE - 0.5, P.HORN_FACE + P.ARM_T + 4.5))
-    return out + [disc]
+def as_solid(mesh):
+    solid = manifold3d.Manifold(manifold3d.Mesh(np.asarray(mesh.vertices, np.float32), np.asarray(mesh.faces, np.uint32)))
+    assert solid.status() == manifold3d.Error.NoError, solid.status()
+    return solid
 
 
-def subtract(mesh, tools):
+def as_mesh(solid):
+    m = solid.to_mesh()
+    return trimesh.Trimesh(m.vert_properties[:, :3], m.tri_verts, process=False)
+
+
+def inside_skin(orig):
+    """The material to take off the inside of the skin, as one solid: everything deeper than SKIN below the head's
+    outer surface, except what is thicker than the skin as scaled (ribs, rims, bosses) and the skin under it.
+
+    Worked out on a grid: the head's parts are filled in and the seams between them closed. Its openings (the neck
+    opening in the floor, the camera hole in the face) are plugged wherever a flat section through the head shows
+    them ringed by material, and what the air outside then cannot reach is the head. Where that goes wrong (a
+    pocket taken for the inside, or the inside for the outside) the skin is left as it is, never cut through.
+    """
+    lo = np.min([m.bounds[0] for m in orig.values()], axis=0) - 4.0
+    hi = np.max([m.bounds[1] for m in orig.values()], axis=0) + 4.0
+    shape = np.ceil((hi - lo) / PITCH).astype(int) + 1
+
+    def grid(mesh):
+        g = np.zeros(shape, bool)
+        i = np.round((mesh.voxelized(PITCH).fill().points - lo) / PITCH).astype(int)
+        g[tuple(i.T)] = True
+        return g
+
+    solid = {n: grid(m) for n, m in orig.items()}
+    head = np.any(list(solid.values()), axis=0)
+    r = 3.0 / PITCH
+    closed = ndimage.distance_transform_edt(ndimage.distance_transform_edt(~head) <= r) > r
+    plugged = closed.copy()
+    for axis in range(3):
+        for k in range(shape[axis]):
+            section = tuple(k if i == axis else slice(None) for i in range(3))
+            if closed[section].any():
+                plugged[section] |= ndimage.binary_fill_holes(closed[section])
+    air, _ = ndimage.label(~plugged)
+    outside = air == air[0, 0, 0]
+    # depth below the outer surface: exact near the skin (distance to points on the faces that look out into the
+    # outside air), from the grid further in
+    seen = []
+    for m in orig.values():
+        pts, face = trimesh.sample.sample_surface(m, int(m.area / 0.04), seed=0)
+        i = np.clip(np.round((pts + m.face_normals[face] - lo) / PITCH).astype(int), 0, shape - 1)
+        seen.append(pts[outside[tuple(i.T)]])
+    depth = ndimage.distance_transform_edt(~outside) * PITCH
+    near = np.argwhere((depth > 0) & (depth < 6.0))
+    depth[tuple(near.T)] = cKDTree(np.vstack(seen)).query(lo + near * PITCH, workers=-1)[0]
+    skin = np.any([solid[n] for n in THIN], axis=0)
+    thick = skin & (depth > SKIN_ORIG + 0.5)
+    g = np.minimum(depth - SKIN, ndimage.distance_transform_edt(~thick) * PITCH - 1.2)
+    # the mount's screw seats in the floor
+    x, y, z = (lo[i] + PITCH * np.arange(shape[i]) for i in range(3))
+    for sx, sy in P.ROLL_MOUNT_SCREWS:
+        rr = np.hypot(x[:, None] - sx, y[None, :] - sy)
+        g[:, :, z < P.HEAD_FLOOR + 1.0] = np.minimum(g[:, :, z < P.HEAD_FLOOR + 1.0], (rr - SEAT_R)[:, :, None])
+    # leave specks alone: only pieces of at least 0.5 cm3 are worth cutting
+    pieces, n = ndimage.label(g > 0)
+    small = np.flatnonzero(ndimage.sum_labels(g > 0, pieces, np.arange(1, n + 1)) * PITCH ** 3 < 500.0) + 1
+    g[np.isin(pieces, small)] = -PITCH
+    g[[0, -1]], g[:, [0, -1]], g[:, :, [0, -1]] = -1.0, -1.0, -1.0
+    v, f, _, _ = measure.marching_cubes(g, 0.0, spacing=(PITCH,) * 3)
+    cut = trimesh.Trimesh(v + lo, f)
+    if cut.volume < 0:
+        cut.invert()
+    assert cut.is_volume, "the thinning cutter is not a closed solid"
+    # fewer triangles, within 0.05 mm of the surface: keeps the shells within what MuJoCo reads
+    cut = as_solid(cut).simplify(0.05)
+    inner = ~outside & ~head
+    print(f"thinning: {inner.sum() * PITCH ** 3 / 1000:.0f} cm3 of air inside the head, "
+          f"{thick.sum() * PITCH ** 3 / 1000:.1f} cm3 of the thinned parts kept thick, cutter {cut.num_tri()} triangles")
+    return cut
+
+
+def subtract(solid, tools):
+    lo, hi = np.array(solid.bounding_box()).reshape(2, 3)
     for t in tools:
-        if (mesh.bounds[0] > t.bounds[1]).any() or (mesh.bounds[1] < t.bounds[0]).any():
+        if (lo > t.bounds[1]).any() or (hi < t.bounds[0]).any():
             continue
-        mesh = trimesh.boolean.difference([mesh, t], engine="manifold")
-    return mesh
+        solid = solid - as_solid(t)
+    return solid
 
 
 def main():
@@ -136,27 +207,26 @@ def main():
         m.apply_transform(T)
         m.fix_normals()
         orig[name] = m
-    fixed_cut, drive_cut = cutters()
+    cut = cutters()
+    skin_cut = inside_skin(orig)
     holes = [prim_mesh(P.cyl((x, y, 0), (0, 0, 1), P.M2_CLEAR / 2, P.HEAD_FLOOR - 6, P.HEAD_FLOOR + 1))
              for x, y in P.ROLL_MOUNT_SCREWS]
-    holes += [prim_mesh(P.cyl((x, y, 0), (0, 0, 1), P.PILOT / 2, P.HEAD_DECK - 5, P.HEAD_DECK + 1))
-              for x, y in P.MOUTH_MOUNT_SCREWS]
-    tools = {"head_top_shell": fixed_cut + drive_cut, "head_bottom_shell": fixed_cut + drive_cut + holes,
-             "head_face": fixed_cut + drive_cut, "head_eye": [], "head_lip": drive_cut, "jaw": [], "jaw_pad": drive_cut}
+    tools = {"head_top_shell": cut, "head_bottom_shell": cut + holes, "head_face": cut}
     for name, m in orig.items():
         v0 = abs(m.volume)
-        out = subtract(m, tools[name])
+        out = as_solid(m)
+        if name in THIN:
+            out = out - skin_cut
+        out = subtract(out, tools.get(name, []))
         # the cuts leave loose crumbs of the old inner ribs: keep the pieces big enough to be part of the shell
-        pieces = sorted(out.split(only_watertight=False), key=lambda q: -abs(q.volume))
-        keep = [q for q in pieces if abs(q.volume) > CRUMB]
-        out = trimesh.util.concatenate(keep)
+        pieces = sorted(out.decompose(), key=lambda q: -q.volume())
+        keep = [q for q in pieces if q.volume() > CRUMB]
+        out = trimesh.util.concatenate([as_mesh(q) for q in keep])
         assert len(out.faces) < MAX_FACES, f"{name}: {len(out.faces)} faces, MuJoCo reads at most 200 000"
         out.export(STL / (name + ".stl"))
-        sizes = ", ".join(f"{abs(q.volume) / 1000:.1f}" for q in keep)
+        sizes = ", ".join(f"{q.volume() / 1000:.1f}" for q in keep)
         print(f"{name:18s} {v0 / 1000:6.1f} -> {abs(out.volume) / 1000:6.1f} cm3 in {len(keep)} piece(s) [{sizes}], {len(out.faces)} faces, "
               f"{len(pieces) - len(keep)} crumbs dropped")
-    (c, a1), _, rod = P.jaw_drive(P.JAW_OPEN)
-    print(f"jaw drive: rod {rod:.1f} mm between pins; the servo turns {P.CRANK[1] - a1:.0f} deg for {P.JAW_OPEN:.0f} deg of jaw")
 
 
 if __name__ == "__main__":

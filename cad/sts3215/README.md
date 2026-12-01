@@ -2,7 +2,7 @@
 
 Fit-test skeleton for the whole robot, built around the 1.3× joint layout, plus the MuJoCo model generated from it.
 The trunk also carries a rear mount for the battery and electronics and a body shell over it. The head's outside is
-the original head scaled 1.3×, cut to fit, around our own servo mounts and jaw drive.
+the original head scaled 1.3×, cut to fit, around our own servo mount.
 The parts are blocky on purpose: they exist to check servo fit, screw positions, range of motion and mass before
 any shaping. The body cover is a plain rounded box with a tail.
 
@@ -26,7 +26,7 @@ Run `fusion_build.py` in Fusion with `microduck_sts3215` open. It replaces `part
 are lost. Then cut the head shells around the parts it exported:
 
 ```bash
-cd cad/sts3215 && uv run --with manifold3d --with scipy --with rtree --with networkx python head_original.py
+cd cad/sts3215 && uv run --with manifold3d --with scipy --with scikit-image --with rtree --with networkx python head_original.py
 ```
 
 Then:
@@ -65,15 +65,13 @@ In the viewer's Simulation panel, set Key to 1 (`stand`), click Load key, then p
 | hip cross ×2 | `*_hip_cross` | — (clevis on roll and pitch) |
 | thigh ×2 | `*_thigh` | hip pitch and knee servos |
 | shin ×2 | `*_shin` | ankle servo |
-| foot ×2 | `*_foot` | — (plus a 3 mm sole pad) |
+| foot ×2 | `*_foot` | — (plus a 3 mm sole pad; the original footprint scaled, with the heel 15 mm longer) |
 | neck | `neck` | neck pitch and head pitch servos |
 | neck top | `neck_top` | — (clevis on head pitch, plate on the head yaw horn) |
 | head yaw link | `head_yaw_link` | head yaw servo; plate on the head roll horn |
 | head | `head` (3 × M2 up through the shell floor) | head roll servo, on a base plate on the shell's rear floor |
-| head | `mouth_mount` (3 × M2 into the shell's front deck) | mouth servo, standing shaft-down in the front of the head |
-| head | `mouth_crank`, `mouth_rod`, `jaw_lug` | — (jaw drive: crank on the mouth servo, rod through the deck, lug on the jaw) |
 | head | `head_top_shell`, `head_bottom_shell`, `head_face`, `head_eye`, `head_lip` (meshes) | — (the original head's shells, face, eye ring and upper lip) |
-| head | `jaw`, `jaw_pad` (meshes) | — (the original jaw and its soft pad; fixed in the simulation) |
+| head | `jaw`, `jaw_pad` (meshes) | — (the original jaw and its soft pad; not driven, fixed shut) |
 
 Joints are clevises screwed to both the horn and the idler disc (4 × M3 each, no separate bearings), except the
 hip yaw, head yaw and head roll, which are horn-only. Servos sit in cradles around the back of the case, screwed
@@ -86,18 +84,26 @@ the deck the head comes down when the neck leans back, so everything else lies f
 
 The head is the original design scaled 1.3× (160 mm long, 119 mm wide, 77 mm tall), under its CC BY-NC-SA licence
 (see [`../README.md`](../README.md)). Its shells are meshes, so fitting them means cutting: `head_original.py` removes
-the inner ribs that are in the way of our servos and mounts and of the head yaw servo and neck bracket as the head
-rolls and turns, widens the neck opening underneath for the same reason, and drills the mounts' screw holes. The
+the inner ribs that are in the way of our servo and mount and of the head yaw servo and neck bracket as the head
+rolls and turns, widens the neck opening underneath for the same reason, and drills the mount's screw holes. The
 original's inner motor frame is not used.
 
-The original turns the jaw with a servo beside the head yaw servo. An STS3215 there hits the yaw servo once the head
-rolls about 10°, so the mouth servo stands in the front of the head, where the original has its computer and camera,
-and works the jaw through an 18 mm crank and a 31.6 mm rod: 90° of servo travel opens the jaw 25°. The mouth servo's
-feet sit where the head comes down on the neck, so the head pitch range is ±45°, and the neck leans back 40°.
+The jaw is not driven: it stays shut. The original turns it with a servo beside the head yaw servo, and an STS3215
+there hits the yaw servo once the head rolls about 10°. The head pitch range is ±45° and the neck leans back 40°;
+both were set with a mouth servo in the front of the head and have not been widened since it was removed.
 
-Printed volume is 559 cm³ in total. At ~0.75 g/cm³ (PLA, ~60 % fill) that is about 420 g; the thin shells print
-solid, which the model allows for with 75 g extra on the head. The head is the heaviest link, 364 g with its two
-servos: the scaled shells are 2.6 mm thick.
+The head sits at the top of the robot, where weight costs the most balance, so `head_original.py` also thins the
+skin of the two shells and the jaw from the inside, from 2.2 mm (the original's 1.7 mm, scaled) to 1.6 mm. Ribs,
+rims, bosses, the deck over the jaw and the floor around the mount's screws keep their thickness. That takes off
+19 cm³, about 23 g of solid print.
+
+The batteries sit behind the hips, which with the original's feet and stand pose leaves the centre of mass 7 mm behind the ankles. Two things centre it over
+the feet: the heels are 15 mm longer than the original's, and in the stand pose the legs are swung 0.10 rad back at
+the hips. Standing, the centre of mass is 178 mm above the floor and 42 mm from both the heel and the toe edge.
+
+Printed volume is 530 cm³ in total. At ~0.75 g/cm³ (PLA, ~60 % fill) that is about 400 g; the thin shells print
+solid, which the model allows for with 64 g extra on the head. The head is the heaviest link, 272 g with its
+servo.
 
 ## Status
 
@@ -120,18 +126,17 @@ The rear mount, body shell and head were checked against the single-joint sweeps
 | head yaw | ±90° |
 | head roll | ±25° |
 
-The model weighs 1.50 kg (15 servos 825 g, printed parts ~420 g, payload estimates 260 g). `smoke_test.py` passes for
+The model weighs 1.42 kg (14 servos 770 g, printed parts ~400 g, payload estimates 250 g). `smoke_test.py` passes for
 both servo versions. It holds the stand pose, survives a 10 mm drop, and crouches 45 mm and rises again under
-position control. Peak torque in a 2 s crouch is 56 % of stall at the knees (19 kg servo) and 50 % (30 kg).
+position control. Peak torque in a 2 s crouch is 48 % of stall at the knees with either servo.
 
 ## Still open
 
 - **Untested on hardware.** Horn screw holes (M3 clearance) and the cable-plug zone are unverified. Print one
   clevis and one cradle and check them on a real servo before printing the set.
 - **Upper body unfinished.** Cable routing is not designed, and the head has no camera or speaker mounts. In the
-  head, the jaw drive is checked for travel and for room inside the shells, not for strength or play; the lug is
-  only placed on the jaw, with no fixing designed; the roll servo mount's rear right corner stands 4 mm out through
-  the shell; and the mounts' screws go into 2.6 mm of shell. On the
+  head, the jaw has no fixing designed to hold it shut; the roll servo mount's rear right corner stands 4 mm out through
+  the shell; and the mount's screws go into 2.2 mm of shell. On the
   rear mount only the Pi Zero has its own fixing; the servo bus adapter, converter and IMU have space on the tray but
   no holes yet (their boards aren't chosen).
 - **Sim servo constants are starting values in `robot.xml`.** The training model uses Rhoban BAM's identified
