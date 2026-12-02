@@ -13,7 +13,7 @@ rewards and curriculum; the robot model uses the same body and joint names) and 
   shaking and overheating servos, a penalty on targets flicking back and forth every step (all ramped in once
   the gaits are learned), trunk height and a pose reward while walking against crouching, both feet down
   when told to stand, a stronger joint limit penalty, a contact penalty for the thighs against the trunk and hip
-  yaw servos, and an episode end when a thigh touches the floor;
+  yaw servos, and an episode end when a thigh or the head touches the floor;
 - randomization of what isn't measured yet (servo friction, trunk and head mass).
 """
 
@@ -91,9 +91,9 @@ class Sts3215VelocityFlatEnvCfg(MicroDuckVelocityFlatEnvCfg):
             max_velocity=BAM["max_velocity"],
         )
 
-        # thighs against the trunk (with the hip yaw servos), and foot against foot
+        # thighs and head against the trunk (with the hip yaw servos), and foot against foot
         self.scene.self_collision = ContactSensorCfg(
-            prim_path=f"{_GEOMETRY}/.*/(upper_leg_left|upper_leg_right|ankle_left)",
+            prim_path=f"{_GEOMETRY}/.*/(upper_leg_left|upper_leg_right|ankle_left|jaw_soft)",
             filter_prim_paths_expr=[_GEOMETRY, f"{_GEOMETRY}/.*/ankle_right"],
             update_period=self.sim.dt,
         )
@@ -174,10 +174,10 @@ class Sts3215VelocityFlatEnvCfg(MicroDuckVelocityFlatEnvCfg):
         self.rewards.dof_pos_limits.weight = -10.0
 
         # the thighs can rest on the floor, and kneeling on them with the feet in the air would collect the
-        # step-timing reward
+        # step-timing reward; so can the head, and a run learned to walk bent over with its weight on it
         self.terminations.knelt = DoneTerm(
             func=sts_mdp.touching_ground,
-            params={"sensor_cfg": SceneEntityCfg("self_collision", body_names=["upper_leg_.*"])},
+            params={"sensor_cfg": SceneEntityCfg("self_collision", body_names=["upper_leg_.*", "jaw_soft"])},
         )
 
         # randomize what isn't measured: one servo was identified, and the trunk and head contents are estimates

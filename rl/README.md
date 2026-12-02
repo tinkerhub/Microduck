@@ -14,8 +14,8 @@ body and joint names) and changes what differs for this robot:
   limit on how fast its target moves (5.1 rad/s), a 10–40 ms command delay, a 2S battery's voltage range and sag,
   ±0.5° gearbox play per joint, and the torque capped at the label's 1.91 N·m stall.
 - **Collisions:** the soles against the floor, the thighs against the trunk and hip yaw servos, and the head against
-  the trunk and its cover. A thigh touching the floor ends the episode (kneeling would otherwise collect the
-  step-timing reward).
+  the trunk and its cover. A thigh or the head touching the floor ends the episode (otherwise the policy learns to
+  kneel, or to walk bent over propped on its head).
 - **Rewards:** added penalties on servo torque, joint acceleration and hard landings, and rewards for trunk height,
   staying near the stand pose and keeping both feet down when told to stand.
 - **Commands:** slower, with forward speed −0.15 to 0.25 m/s, sideways ±0.1 m/s and turning ±0.6 rad/s.
