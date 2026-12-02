@@ -104,3 +104,17 @@ or `--delay N` to apply every action N policy steps (20 ms each) late. It saves 
 ```bash
 uv run --with python-fcl python cad/sts3215/check_rom.py --traj <run>/eval/traj.npz
 ```
+
+## Run in MuJoCo
+
+`rl/play_mujoco.py` runs an exported policy in plain MuJoCo on any machine, with the same servo model, firmware
+rate limit and command delay, and the training model's play-hinge limits and floor contact gap. To watch it and
+steer it with the arrow keys (forward and turn), `,` and `.` (sideways left and right) and Return (stop), run
+(macOS needs `mjpython`):
+
+```bash
+uv run --with mujoco --with onnxruntime mjpython rl/play_mujoco.py --policy <run>/exported/policy.onnx
+```
+
+Add `--test` to run the fixed commands headless and print the distance covered, and `--delay N` to set the command
+delay in 5 ms physics steps (the training used 2–8).
